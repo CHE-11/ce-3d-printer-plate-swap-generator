@@ -1,5 +1,5 @@
 {
-  "name": "ce-3d-print-plate-swap",
+  "name": "ce-3d-printer-plate-swap-generator",
   "version": "0.1.0",
   "private": true,
   "scripts": {

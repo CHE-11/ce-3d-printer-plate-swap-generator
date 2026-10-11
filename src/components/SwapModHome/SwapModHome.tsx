@@ -9,8 +9,11 @@ import { formatAmount, formatDuration } from "@/lib/format-print";
 import { readPlateFile } from "@/lib/read-plate-file";
 import type { FilamentUse, LoadedPlateFile } from "@/types/plate-file";
 
-const greenButton =
-  "h-7 rounded-full! bg-[#2ebd4e]! px-3 text-xs font-semibold text-white! hover:bg-[#27a844]!";
+const actionButton =
+  "h-7 rounded-full! bg-[#F8F8F8]! px-3 text-xs font-semibold text-[#0070F8]! hover:bg-[#E8F2FF]!";
+
+const fieldInput =
+  "bg-white! text-[#283840]! focus-visible:border-[#0070F8]! focus-visible:ring-[#0070F8]/50!";
 
 export default function SwapModHome() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -98,7 +101,7 @@ export default function SwapModHome() {
   return (
     <div
       id="swap-mod-home"
-      className={`flex h-dvh flex-col overflow-hidden bg-[#e6e6e6] text-[#1c1c1c] ${dragOver ? "outline outline-2 outline-[#2ebd4e]" : ""}`}
+      className={`flex h-dvh flex-col overflow-hidden bg-[#E8F0F8] text-[#283840] ${dragOver ? "outline outline-2 outline-[#0070F8]" : ""}`}
       onDragEnter={(event) => {
         event.preventDefault();
         setDragOver(true);
@@ -115,12 +118,12 @@ export default function SwapModHome() {
         if (file) void loadFile(file);
       }}
     >
-      <header id="swap-mod-header" className="bg-[#3d4c4b] px-4 py-3 text-white">
+      <header id="swap-mod-header" className="bg-[#0070F8] px-4 py-3 text-white">
         <h1 id="swap-mod-title" className="text-lg font-semibold tracking-wide">
           CE | 3D Printer Plate Swap Generator
         </h1>
         <div id="swap-mod-toolbar" className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-4">
-          <div id="header-actions" className="flex w-32 flex-col gap-1.5">
+          <div id="header-actions" className="flex w-36 flex-col gap-1.5">
             <input
               id="upload-file-input"
               ref={fileInputRef}
@@ -135,24 +138,48 @@ export default function SwapModHome() {
             />
             <Button
               id="upload-file"
-              className={`${greenButton} w-full!`}
+              className={`${actionButton} w-full!`}
               type="button"
               onClick={() => fileInputRef.current?.click()}
             >
               Upload file
             </Button>
-            <Button id="rest-all" className={`${greenButton} w-full!`} type="button" disabled={!loaded} onClick={resetAll}>
+            <Button id="rest-all" className={`${actionButton} w-full!`} type="button" disabled={!loaded} onClick={resetAll}>
               Clear
             </Button>
-            <Button
-              id="generate-file"
-              className={`${greenButton} w-full!`}
-              type="button"
-              disabled={!canGenerate}
-              onClick={() => void generateFile()}
-            >
-              {working ? "Working…" : "Generate file"}
-            </Button>
+            <div id="repetitions-column" className="mt-1">
+              <Label id="repetitions-label" className="text-white" htmlFor="repetitions-input">
+                Repetitions
+              </Label>
+              <div id="repetitions-stepper" className="mt-1 flex items-center gap-1">
+                <Button
+                  id="repetitions-minus"
+                  className={`${actionButton} w-7! px-0!`}
+                  type="button"
+                  aria-label="Decrease repetitions"
+                  onClick={() => setRepetitions((current) => Math.max(1, current - 1))}
+                >
+                  −
+                </Button>
+                <Input
+                  id="repetitions-input"
+                  className={`h-7 min-w-0 flex-1 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${fieldInput}`}
+                  type="number"
+                  min={1}
+                  value={repetitions}
+                  onChange={(event) => setRepetitions(Math.max(1, Number(event.target.value) || 1))}
+                />
+                <Button
+                  id="repetitions-plus"
+                  className={`${actionButton} w-7! px-0!`}
+                  type="button"
+                  aria-label="Increase repetitions"
+                  onClick={() => setRepetitions((current) => current + 1)}
+                >
+                  +
+                </Button>
+              </div>
+            </div>
           </div>
 
           <div id="print-details">
@@ -169,7 +196,7 @@ export default function SwapModHome() {
 
           <div id="consumables-info">
             <p id="consumables-label" className="text-sm font-semibold">
-              Consumables used Info:
+              Consumables Used:
             </p>
             {totals.filaments.length === 0 ? (
               <p id="consumables-empty" className="mt-1 text-sm">
@@ -188,34 +215,30 @@ export default function SwapModHome() {
 
           <div id="file-name-fields" className="text-sm">
             <Label id="file-name-label" className="text-white" htmlFor="file-name-input">
-              Custom file name:
+              File Name:
             </Label>
             <div id="file-name-row" className="mt-1 flex items-center gap-2">
               <Input
                 id="file-name-input"
-                className="h-8 w-36 bg-white! text-black!"
+                className={`h-8 w-36 ${fieldInput}`}
                 value={stem}
                 onChange={(event) => setStem(event.target.value)}
               />
               <span id="file-name-suffix">.aswap.3mf</span>
             </div>
-            <div id="repetitions-row" className="mt-2 flex items-center gap-2">
-              <Label id="repetitions-label" className="text-white" htmlFor="repetitions-input">
-                Repetitions:
-              </Label>
-              <Input
-                id="repetitions-input"
-                className="h-8 w-16 bg-white! text-center text-black!"
-                type="number"
-                min={1}
-                value={repetitions}
-                onChange={(event) => setRepetitions(Math.max(1, Number(event.target.value) || 1))}
-              />
-            </div>
+            <Button
+              id="generate-file"
+              className={`${actionButton} mt-2 w-full!`}
+              type="button"
+              disabled={!canGenerate}
+              onClick={() => void generateFile()}
+            >
+              {working ? "Working…" : "Generate file"}
+            </Button>
           </div>
         </div>
         {error ? (
-          <p id="swap-mod-error" className="mt-3 text-sm text-[#ffb4b4]">
+          <p id="swap-mod-error" className="mt-3 text-sm text-[#FFE4E4]">
             {error}
           </p>
         ) : null}
@@ -227,7 +250,7 @@ export default function SwapModHome() {
             <article
               id={`plate-card-${plate.index}`}
               key={plate.index}
-              className="flex h-fit w-56 shrink-0 flex-col rounded-md border border-[#c4c4c4] bg-[#d8d8d8] p-3 shadow-sm"
+              className="flex h-fit w-56 shrink-0 flex-col rounded-md border border-[#C8D0E0] bg-[#F8F8F8] p-3 shadow-sm"
             >
               <div id={`plate-card-heading-${plate.index}`} className="flex gap-2 text-sm">
                 <span id={`plate-card-index-${plate.index}`} className="font-semibold">
@@ -237,14 +260,14 @@ export default function SwapModHome() {
                   <span id={`plate-card-file-${plate.index}`} className="block truncate">
                     {loaded.fileName}
                   </span>
-                  <span id={`plate-card-path-${plate.index}`} className="block text-xs text-[#333]">
+                  <span id={`plate-card-path-${plate.index}`} className="block text-xs text-[#687888]">
                     /plate_{plate.index}
                   </span>
                 </span>
               </div>
               <div
                 id={`plate-preview-${plate.index}`}
-                className="mt-2 flex h-40 items-center justify-center rounded bg-[#efefef]"
+                className="mt-2 flex h-40 items-center justify-center rounded bg-[#E8EEF4]"
               >
                 {thumbUrls[index] ? (
                   <div
@@ -254,7 +277,7 @@ export default function SwapModHome() {
                     style={{ backgroundImage: `url("${thumbUrls[index]}")` }}
                   />
                 ) : (
-                  <span id={`plate-image-empty-${plate.index}`} className="text-xs text-[#777]">
+                  <span id={`plate-image-empty-${plate.index}`} className="text-xs text-[#687888]">
                     No preview
                   </span>
                 )}
@@ -263,7 +286,7 @@ export default function SwapModHome() {
                 <span id={`plate-time-${plate.index}`}>{formatDuration(plate.seconds)}</span>
                 <Input
                   id={`plate-count-${plate.index}`}
-                  className="h-8 w-14 bg-white! text-center text-black!"
+                  className={`h-8 w-14 text-center ${fieldInput}`}
                   type="number"
                   min={0}
                   value={counts[index] ?? 0}
@@ -299,12 +322,12 @@ export default function SwapModHome() {
             </article>
           ))
         ) : (
-          <p id="plate-list-empty" className="text-sm text-[#555]">
+          <p id="plate-list-empty" className="text-sm text-[#687888]">
             Drop a .gcode.3mf file here, or use Upload file.
           </p>
         )}
       </main>
-      <footer id="swap-mod-footer" className="h-16 bg-[#2a2a2a]" />
+      <footer id="swap-mod-footer" className="h-16 bg-[#283840]" />
     </div>
   );
 }
