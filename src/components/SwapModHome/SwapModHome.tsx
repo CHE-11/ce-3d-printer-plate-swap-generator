@@ -1,0 +1,330 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { buildAswap } from "@/lib/build-aswap";
+import { formatAmount, formatDuration } from "@/lib/format-print";
+import { readPlateFile } from "@/lib/read-plate-file";
+import type { FilamentUse, LoadedPlateFile } from "@/types/plate-file";
+
+const greenButton =
+  "h-7 rounded-full! bg-[#2ebd4e]! px-3 text-xs font-semibold text-white! hover:bg-[#27a844]!";
+
+export default function SwapModHome() {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const thumbUrlsRef = useRef<(string | null)[]>([]);
+  const [loaded, setLoaded] = useState<LoadedPlateFile | null>(null);
+  const [counts, setCounts] = useState<number[]>([]);
+  const [repetitions, setRepetitions] = useState(1);
+  const [stem, setStem] = useState("swap");
+  const [error, setError] = useState("");
+  const [working, setWorking] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [thumbUrls, setThumbUrls] = useState<(string | null)[]>([]);
+
+  function replaceThumbs(next: LoadedPlateFile | null) {
+    thumbUrlsRef.current.forEach((url) => {
+      if (url) URL.revokeObjectURL(url);
+    });
+    const urls = next
+      ? next.plates.map((plate) => {
+          if (!plate.thumbnail) return null;
+          const copy = new Uint8Array(plate.thumbnail.byteLength);
+          copy.set(plate.thumbnail);
+          return URL.createObjectURL(new Blob([copy], { type: "image/png" }));
+        })
+      : [];
+    thumbUrlsRef.current = urls;
+    setThumbUrls(urls);
+  }
+
+  const totals = useMemo(() => summarize(loaded, counts, repetitions), [loaded, counts, repetitions]);
+  const canGenerate = Boolean(loaded) && !working && counts.some((count) => count > 0);
+
+  async function loadFile(file: File) {
+    if (!file.name.toLowerCase().endsWith(".gcode.3mf")) {
+      setError("Choose a .gcode.3mf file.");
+      return;
+    }
+    try {
+      const next = readPlateFile(file.name, new Uint8Array(await file.arrayBuffer()));
+      replaceThumbs(next);
+      setLoaded(next);
+      setCounts(next.plates.map(() => 1));
+      setRepetitions(1);
+      setError("");
+    } catch (caught) {
+      replaceThumbs(null);
+      setLoaded(null);
+      setCounts([]);
+      setError(caught instanceof Error ? caught.message : "This file could not be read.");
+    }
+  }
+
+  function resetAll() {
+    replaceThumbs(null);
+    setLoaded(null);
+    setCounts([]);
+    setRepetitions(1);
+    setStem("swap");
+    setError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  async function generateFile() {
+    if (!loaded || !canGenerate) return;
+    setWorking(true);
+    setError("");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    try {
+      const bytes = buildAswap(loaded, counts, repetitions);
+      const copy = new Uint8Array(bytes.byteLength);
+      copy.set(bytes);
+      const url = URL.createObjectURL(new Blob([copy]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${stem.trim() || "swap"}.aswap.3mf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "This file could not be converted.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  return (
+    <div
+      id="swap-mod-home"
+      className={`flex h-dvh flex-col overflow-hidden bg-[#e6e6e6] text-[#1c1c1c] ${dragOver ? "outline outline-2 outline-[#2ebd4e]" : ""}`}
+      onDragEnter={(event) => {
+        event.preventDefault();
+        setDragOver(true);
+      }}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragOver(false);
+        const file = event.dataTransfer.files[0];
+        if (file) void loadFile(file);
+      }}
+    >
+      <header id="swap-mod-header" className="bg-[#3d4c4b] px-4 py-3 text-white">
+        <h1 id="swap-mod-title" className="text-lg font-semibold tracking-wide">
+          CE | 3D Printer Plate Swap Generator
+        </h1>
+        <div id="swap-mod-toolbar" className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-4">
+          <div id="header-actions" className="flex w-32 flex-col gap-1.5">
+            <input
+              id="upload-file-input"
+              ref={fileInputRef}
+              className="hidden"
+              type="file"
+              accept=".gcode.3mf"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) void loadFile(file);
+              }}
+            />
+            <Button
+              id="upload-file"
+              className={`${greenButton} w-full!`}
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Upload file
+            </Button>
+            <Button id="rest-all" className={`${greenButton} w-full!`} type="button" disabled={!loaded} onClick={resetAll}>
+              Clear
+            </Button>
+            <Button
+              id="generate-file"
+              className={`${greenButton} w-full!`}
+              type="button"
+              disabled={!canGenerate}
+              onClick={() => void generateFile()}
+            >
+              {working ? "Working…" : "Generate file"}
+            </Button>
+          </div>
+
+          <div id="print-details">
+            <p id="print-details-label" className="text-sm font-semibold">
+              Print Details:
+            </p>
+            <p id="print-time" className="mt-1 text-sm">
+              Time: <span id="print-time-value">{loaded ? formatDuration(totals.seconds) : "—"}</span>
+            </p>
+            <p id="print-discs" className="text-sm">
+              Discs: <span id="print-discs-value">{loaded ? totals.discs : "—"}</span>
+            </p>
+          </div>
+
+          <div id="consumables-info">
+            <p id="consumables-label" className="text-sm font-semibold">
+              Consumables used Info:
+            </p>
+            {totals.filaments.length === 0 ? (
+              <p id="consumables-empty" className="mt-1 text-sm">
+                —
+              </p>
+            ) : (
+              totals.filaments.map((filament) => (
+                <div id={`consumable-${filament.id}`} key={filament.id} className="mt-1 text-sm leading-5">
+                  <p id={`consumable-${filament.id}-name`}>Filament {filament.id}:</p>
+                  <p id={`consumable-${filament.id}-length`}>{formatAmount(filament.meters)}m</p>
+                  <p id={`consumable-${filament.id}-weight`}>{formatAmount(filament.grams)}g</p>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div id="file-name-fields" className="text-sm">
+            <Label id="file-name-label" className="text-white" htmlFor="file-name-input">
+              Custom file name:
+            </Label>
+            <div id="file-name-row" className="mt-1 flex items-center gap-2">
+              <Input
+                id="file-name-input"
+                className="h-8 w-36 bg-white! text-black!"
+                value={stem}
+                onChange={(event) => setStem(event.target.value)}
+              />
+              <span id="file-name-suffix">.aswap.3mf</span>
+            </div>
+            <div id="repetitions-row" className="mt-2 flex items-center gap-2">
+              <Label id="repetitions-label" className="text-white" htmlFor="repetitions-input">
+                Repetitions:
+              </Label>
+              <Input
+                id="repetitions-input"
+                className="h-8 w-16 bg-white! text-center text-black!"
+                type="number"
+                min={1}
+                value={repetitions}
+                onChange={(event) => setRepetitions(Math.max(1, Number(event.target.value) || 1))}
+              />
+            </div>
+          </div>
+        </div>
+        {error ? (
+          <p id="swap-mod-error" className="mt-3 text-sm text-[#ffb4b4]">
+            {error}
+          </p>
+        ) : null}
+      </header>
+
+      <main id="plate-list" className="flex flex-1 items-start gap-4 overflow-x-auto px-4 py-6">
+        {loaded ? (
+          loaded.plates.map((plate, index) => (
+            <article
+              id={`plate-card-${plate.index}`}
+              key={plate.index}
+              className="flex h-fit w-56 shrink-0 flex-col rounded-md border border-[#c4c4c4] bg-[#d8d8d8] p-3 shadow-sm"
+            >
+              <div id={`plate-card-heading-${plate.index}`} className="flex gap-2 text-sm">
+                <span id={`plate-card-index-${plate.index}`} className="font-semibold">
+                  {plate.index}
+                </span>
+                <span id={`plate-card-name-${plate.index}`} className="min-w-0">
+                  <span id={`plate-card-file-${plate.index}`} className="block truncate">
+                    {loaded.fileName}
+                  </span>
+                  <span id={`plate-card-path-${plate.index}`} className="block text-xs text-[#333]">
+                    /plate_{plate.index}
+                  </span>
+                </span>
+              </div>
+              <div
+                id={`plate-preview-${plate.index}`}
+                className="mt-2 flex h-40 items-center justify-center rounded bg-[#efefef]"
+              >
+                {thumbUrls[index] ? (
+                  <div
+                    id={`plate-image-${plate.index}`}
+                    aria-hidden="true"
+                    className="h-36 w-full bg-contain bg-center bg-no-repeat"
+                    style={{ backgroundImage: `url("${thumbUrls[index]}")` }}
+                  />
+                ) : (
+                  <span id={`plate-image-empty-${plate.index}`} className="text-xs text-[#777]">
+                    No preview
+                  </span>
+                )}
+              </div>
+              <div id={`plate-time-row-${plate.index}`} className="mt-3 flex items-center justify-between gap-2 text-sm">
+                <span id={`plate-time-${plate.index}`}>{formatDuration(plate.seconds)}</span>
+                <Input
+                  id={`plate-count-${plate.index}`}
+                  className="h-8 w-14 bg-white! text-center text-black!"
+                  type="number"
+                  min={0}
+                  value={counts[index] ?? 0}
+                  onChange={(event) => {
+                    const next = Math.max(0, Math.floor(Number(event.target.value) || 0));
+                    setCounts((current) => current.map((count, countIndex) => (countIndex === index ? next : count)));
+                  }}
+                />
+              </div>
+              <div id={`plate-filament-${plate.index}`} className="mt-3 flex gap-2 text-xs leading-4">
+                <span id={`plate-filament-swatch-${plate.index}`} className="mt-1 size-3 shrink-0 rounded-full bg-black" />
+                <div id={`plate-filament-text-${plate.index}`}>
+                  {(plate.filaments.length > 0 ? plate.filaments : [{ id: "1", type: "", meters: 0, grams: 0 }]).map(
+                    (filament) => (
+                      <p id={`plate-filament-${plate.index}-${filament.id}`} key={filament.id}>
+                        <span id={`plate-filament-label-${plate.index}-${filament.id}`} className="block">
+                          filament {filament.id}
+                        </span>
+                        <span id={`plate-filament-type-${plate.index}-${filament.id}`} className="block">
+                          {filament.type || "—"}
+                        </span>
+                        <span id={`plate-filament-grams-${plate.index}-${filament.id}`} className="block">
+                          {formatAmount(filament.grams)} g
+                        </span>
+                        <span id={`plate-filament-meters-${plate.index}-${filament.id}`} className="block">
+                          {formatAmount(filament.meters)} m
+                        </span>
+                      </p>
+                    ),
+                  )}
+                </div>
+              </div>
+            </article>
+          ))
+        ) : (
+          <p id="plate-list-empty" className="text-sm text-[#555]">
+            Drop a .gcode.3mf file here, or use Upload file.
+          </p>
+        )}
+      </main>
+      <footer id="swap-mod-footer" className="h-16 bg-[#2a2a2a]" />
+    </div>
+  );
+}
+
+function summarize(loaded: LoadedPlateFile | null, counts: number[], repetitions: number) {
+  if (!loaded) return { seconds: 0, discs: 0, filaments: [] as FilamentUse[] };
+  const factor = Math.max(1, Math.floor(repetitions) || 1);
+  const grouped = new Map<string, FilamentUse>();
+  let seconds = 0;
+
+  loaded.plates.forEach((plate, index) => {
+    const count = Math.max(0, counts[index] ?? 0) * factor;
+    seconds += plate.seconds * count;
+    for (const filament of plate.filaments) {
+      const current = grouped.get(filament.id) ?? { id: filament.id, type: filament.type, meters: 0, grams: 0 };
+      current.meters += filament.meters * count;
+      current.grams += filament.grams * count;
+      grouped.set(filament.id, current);
+    }
+  });
+
+  return { seconds, discs: loaded.plates.length, filaments: [...grouped.values()] };
+}

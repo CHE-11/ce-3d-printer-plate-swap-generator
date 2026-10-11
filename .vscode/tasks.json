@@ -1,0 +1,89 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+
+    
+    // Dependencies
+    {
+      "label": "Inst Deps",
+      "type": "shell",
+      "command": "pnpm install",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "statusbar": {
+          "hide": false
+        }
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "group": "groupA",
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+    },
+
+    {
+      "label": "Run",
+      "type": "shell",
+      "command": "pnpm dev",
+      "isBackground": true,
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "statusbar": {
+          "label": "Run",
+          "color": "#f1f412",
+        }
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "group": "groupB",
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+    },
+
+
+    {
+      "label": "TS ",
+      "type": "shell",
+      "command": "pnpm exec tsc --noEmit",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "statusbar": {
+          "label": "TS",
+          "hide": false,
+          "color": "#d20096"
+        }
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "group": "groupC",
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+    },
+
+    {
+      "label": "Build",
+      "type": "shell",
+      "command": "pnpm build",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "statusbar": {
+          "label": "Build",
+          "hide": false,
+          "color": "#109836"
+        }
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "group": "groupE",
+        "panel": "dedicated",
+        "reveal": "always"
+      },
+    },
+
+
+  ]
+}
+
