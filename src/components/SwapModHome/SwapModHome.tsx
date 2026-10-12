@@ -118,133 +118,135 @@ export default function SwapModHome() {
         if (file) void loadFile(file);
       }}
     >
-      <header id="swap-mod-header" className="bg-[#0070F8] px-4 py-3 text-white">
-        <h1 id="swap-mod-title" className="text-lg font-semibold tracking-wide">
-          CE | 3D Printer Plate Swap Generator
-        </h1>
-        <div id="swap-mod-toolbar" className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-4">
-          <div id="header-actions" className="flex w-36 flex-col gap-1.5">
-            <input
-              id="upload-file-input"
-              ref={fileInputRef}
-              className="hidden"
-              type="file"
-              accept=".gcode.3mf"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (file) void loadFile(file);
-              }}
-            />
-            <Button
-              id="upload-file"
-              className={`${actionButton} w-full!`}
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Upload file
-            </Button>
-            <Button id="rest-all" className={`${actionButton} w-full!`} type="button" disabled={!loaded} onClick={resetAll}>
-              Clear
-            </Button>
-            <div id="repetitions-column" className="mt-1">
-              <Label id="repetitions-label" className="text-white" htmlFor="repetitions-input">
-                Repetitions
-              </Label>
-              <div id="repetitions-stepper" className="mt-1 flex items-center gap-1">
-                <Button
-                  id="repetitions-minus"
-                  className={`${actionButton} w-7! px-0!`}
-                  type="button"
-                  aria-label="Decrease repetitions"
-                  onClick={() => setRepetitions((current) => Math.max(1, current - 1))}
-                >
-                  −
-                </Button>
-                <Input
-                  id="repetitions-input"
-                  className={`h-7 min-w-0 flex-1 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${fieldInput}`}
-                  type="number"
-                  min={1}
-                  value={repetitions}
-                  onChange={(event) => setRepetitions(Math.max(1, Number(event.target.value) || 1))}
-                />
-                <Button
-                  id="repetitions-plus"
-                  className={`${actionButton} w-7! px-0!`}
-                  type="button"
-                  aria-label="Increase repetitions"
-                  onClick={() => setRepetitions((current) => current + 1)}
-                >
-                  +
-                </Button>
+      <header id="swap-mod-header" className="bg-[#0070F8] text-white">
+        <div id="swap-mod-header-inner" className="mx-auto w-full max-w-[1280px] px-4 py-3">
+          <h1 id="swap-mod-title" className="text-lg font-semibold tracking-wide">
+            CE | 3D Printer Plate Swap Generator
+          </h1>
+          <div id="swap-mod-toolbar" className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-4">
+            <div id="header-actions" className="flex w-36 flex-col gap-1.5">
+              <input
+                id="upload-file-input"
+                ref={fileInputRef}
+                className="hidden"
+                type="file"
+                accept=".gcode.3mf"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void loadFile(file);
+                }}
+              />
+              <Button
+                id="upload-file"
+                className={`${actionButton} w-full!`}
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Upload file
+              </Button>
+              <Button id="rest-all" className={`${actionButton} w-full!`} type="button" disabled={!loaded} onClick={resetAll}>
+                Clear
+              </Button>
+              <div id="repetitions-column" className="mt-1">
+                <Label id="repetitions-label" className="text-white" htmlFor="repetitions-input">
+                  Repetitions
+                </Label>
+                <div id="repetitions-stepper" className="mt-1 flex items-center gap-1">
+                  <Button
+                    id="repetitions-minus"
+                    className={`${actionButton} w-7! px-0!`}
+                    type="button"
+                    aria-label="Decrease repetitions"
+                    onClick={() => setRepetitions((current) => Math.max(1, current - 1))}
+                  >
+                    −
+                  </Button>
+                  <Input
+                    id="repetitions-input"
+                    className={`h-7 min-w-0 flex-1 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${fieldInput}`}
+                    type="number"
+                    min={1}
+                    value={repetitions}
+                    onChange={(event) => setRepetitions(Math.max(1, Number(event.target.value) || 1))}
+                  />
+                  <Button
+                    id="repetitions-plus"
+                    className={`${actionButton} w-7! px-0!`}
+                    type="button"
+                    aria-label="Increase repetitions"
+                    onClick={() => setRepetitions((current) => current + 1)}
+                  >
+                    +
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>
-
-          <div id="print-details">
-            <p id="print-details-label" className="text-sm font-semibold">
-              Print Details:
-            </p>
-            <p id="print-time" className="mt-1 text-sm">
-              Time: <span id="print-time-value">{loaded ? formatDuration(totals.seconds) : "—"}</span>
-            </p>
-            <p id="print-discs" className="text-sm">
-              Plates: <span id="print-discs-value">{loaded ? totals.discs : "—"}</span>
-            </p>
-          </div>
-
-          <div id="consumables-info">
-            <p id="consumables-label" className="text-sm font-semibold">
-              Consumables Used:
-            </p>
-            {totals.filaments.length === 0 ? (
-              <p id="consumables-empty" className="mt-1 text-sm">
-                —
+  
+            <div id="print-details">
+              <p id="print-details-label" className="text-sm font-semibold">
+                Print Details:
               </p>
-            ) : (
-              totals.filaments.map((filament) => (
-                <div id={`consumable-${filament.id}`} key={filament.id} className="mt-1 text-sm leading-5">
-                  <p id={`consumable-${filament.id}-name`}>Filament {filament.id}:</p>
-                  <p id={`consumable-${filament.id}-length`}>{formatAmount(filament.meters)}m</p>
-                  <p id={`consumable-${filament.id}-weight`}>{formatAmount(filament.grams)}g</p>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div id="file-name-fields" className="text-sm">
-            <Label id="file-name-label" className="text-white" htmlFor="file-name-input">
-              File Name:
-            </Label>
-            <div id="file-name-row" className="mt-1 flex items-center gap-2">
-              <Input
-                id="file-name-input"
-                className={`h-8 w-36 ${fieldInput}`}
-                value={stem}
-                onChange={(event) => setStem(event.target.value)}
-              />
-              <span id="file-name-suffix">.aswap.3mf</span>
+              <p id="print-time" className="mt-1 text-sm">
+                Time: <span id="print-time-value">{loaded ? formatDuration(totals.seconds) : "—"}</span>
+              </p>
+              <p id="print-discs" className="text-sm">
+                Plates: <span id="print-discs-value">{loaded ? totals.discs : "—"}</span>
+              </p>
             </div>
-            <Button
-              id="generate-file"
-              className={`${actionButton} mt-2 w-full!`}
-              type="button"
-              disabled={!canGenerate}
-              onClick={() => void generateFile()}
-            >
-              {working ? "Working…" : "Generate file"}
-            </Button>
+  
+            <div id="consumables-info">
+              <p id="consumables-label" className="text-sm font-semibold">
+                Consumables Used:
+              </p>
+              {totals.filaments.length === 0 ? (
+                <p id="consumables-empty" className="mt-1 text-sm">
+                  —
+                </p>
+              ) : (
+                totals.filaments.map((filament) => (
+                  <div id={`consumable-${filament.id}`} key={filament.id} className="mt-1 text-sm leading-5">
+                    <p id={`consumable-${filament.id}-name`}>Filament {filament.id}:</p>
+                    <p id={`consumable-${filament.id}-length`}>{formatAmount(filament.meters)}m</p>
+                    <p id={`consumable-${filament.id}-weight`}>{formatAmount(filament.grams)}g</p>
+                  </div>
+                ))
+              )}
+            </div>
+  
+            <div id="file-name-fields" className="text-sm">
+              <Label id="file-name-label" className="text-white" htmlFor="file-name-input">
+                File Name:
+              </Label>
+              <div id="file-name-row" className="mt-1 flex items-center gap-2">
+                <Input
+                  id="file-name-input"
+                  className={`h-8 w-36 ${fieldInput}`}
+                  value={stem}
+                  onChange={(event) => setStem(event.target.value)}
+                />
+                <span id="file-name-suffix">.aswap.3mf</span>
+              </div>
+              <Button
+                id="generate-file"
+                className={`${actionButton} mt-2 w-full!`}
+                type="button"
+                disabled={!canGenerate}
+                onClick={() => void generateFile()}
+              >
+                {working ? "Working…" : "Generate file"}
+              </Button>
+            </div>
           </div>
+          {error ? (
+            <p id="swap-mod-error" className="mt-3 text-sm text-[#FFE4E4]">
+              {error}
+            </p>
+          ) : null}
         </div>
-        {error ? (
-          <p id="swap-mod-error" className="mt-3 text-sm text-[#FFE4E4]">
-            {error}
-          </p>
-        ) : null}
       </header>
 
-      <main id="plate-list" className="flex flex-1 items-start gap-4 overflow-x-auto px-4 py-6">
+      <main id="plate-list" className="mx-auto flex w-full max-w-[1280px] flex-1 items-start gap-4 overflow-x-auto px-4 py-6">
         {loaded ? (
           loaded.plates.map((plate, index) => (
             <article
