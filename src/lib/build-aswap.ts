@@ -13,11 +13,13 @@ const modelSettings = encoder.encode(
 export function buildAswap(file: LoadedPlateFile, counts: number[], repetitions: number) {
   const runs = Math.max(1, Math.floor(repetitions));
   const parts: Uint8Array[] = [encoder.encode(";\n")];
+  const included = new Set<number>();
 
   for (let round = 0; round < runs; round++) {
     file.plates.forEach((plate, index) => {
       const count = Math.max(0, Math.floor(counts[index] ?? 0));
       if (count === 0) return;
+      included.add(plate.index);
       const gcode = file.entries[`Metadata/plate_${plate.index}.gcode`];
       if (!gcode) throw new Error("This file could not be converted.");
       const rewritten = rewritePlate(gcode);
@@ -36,7 +38,7 @@ export function buildAswap(file: LoadedPlateFile, counts: number[], repetitions:
       continue;
     }
     if (name === "Metadata/slice_info.config") {
-      archived[name] = encoder.encode(rewriteSliceInfo(sliceSource));
+      archived[name] = encoder.encode(rewriteSliceInfo(sliceSource, included));
       continue;
     }
     if (name === "Metadata/plate_1.gcode.md5") {
@@ -72,7 +74,7 @@ function concat(parts: Uint8Array[]) {
   return out;
 }
 
-function rewriteSliceInfo(source: string) {
+function rewriteSliceInfo(source: string, included: Set<number>) {
   const normalized = source.replaceAll("\r\n", "\n");
   const header = normalized.match(/<header>[\s\S]*?<\/header>/)?.[0];
   const plate = normalized.match(/<plate>[\s\S]*?<\/plate>/)?.[0];
@@ -84,14 +86,31 @@ function rewriteSliceInfo(source: string) {
     .join("\n");
   next = next.replaceAll(/\s+\/>/g, "/>");
   next = next.replaceAll(/error_code\s*=\s*"/g, 'error_code="');
-  next = next.replace("\n    <warning ", "\n    \n    <warning ");
-  next = next.replace("\n  </plate>", '\n  <filament id="1" used_m="0" used_g="0"/></plate>');
+  next = next.replace("\n    <warning ", "\n    \n    \n    <warning ");
+  next = next.replace("\n  </plate>", `\n  ${filamentTags(normalized, included)}</plate>`);
 
   return (
     '<?xml version="1.0" encoding="UTF-8"?><config>\n  ' +
     header +
     "\n  " +
     next +
-    "\n  \n  \n  \n</config>"
+    "\n  \n</config>"
   );
+}
+
+function filamentTags(source: string, included: Set<number>) {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const block of source.match(/<plate>[\s\S]*?<\/plate>/g) ?? []) {
+    const index = Number(block.match(/<metadata key="index" value="([^"]*)"/)?.[1]);
+    if (!included.has(index)) continue;
+    for (const tag of block.match(/<filament\b[^>]*>/g) ?? []) {
+      const id = tag.match(/\bid="([^"]*)"/)?.[1];
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  if (ids.length === 0) ids.push("1");
+  return ids.map((id) => `<filament id="${id}" used_m="0" used_g="0"/>`).join("");
 }
