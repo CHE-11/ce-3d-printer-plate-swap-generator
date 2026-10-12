@@ -190,7 +190,7 @@ export default function SwapModHome() {
               Time: <span id="print-time-value">{loaded ? formatDuration(totals.seconds) : "—"}</span>
             </p>
             <p id="print-discs" className="text-sm">
-              Discs: <span id="print-discs-value">{loaded ? totals.discs : "—"}</span>
+              Plates: <span id="print-discs-value">{loaded ? totals.discs : "—"}</span>
             </p>
           </div>
 
