@@ -17,7 +17,7 @@ export function readPlateFile(fileName: string, data: Uint8Array): LoadedPlateFi
   const plates = parsePlates(decoder.decode(sliceBytes), entries);
   if (plates.length === 0) throw new Error("This file could not be read.");
 
-  return { fileName, entries, plates };
+  return { fileName, source: "gcode", entries, plates };
 }
 
 function parsePlates(slice: string, entries: Record<string, Uint8Array>): PlateView[] {

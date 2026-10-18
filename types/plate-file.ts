@@ -3,6 +3,7 @@ export type FilamentUse = {
   type: string;
   meters: number;
   grams: number;
+  color?: string;
 };
 
 export type PlateView = {
@@ -14,6 +15,7 @@ export type PlateView = {
 
 export type LoadedPlateFile = {
   fileName: string;
+  source: "gcode" | "aswap";
   entries: Record<string, Uint8Array>;
   plates: PlateView[];
 };

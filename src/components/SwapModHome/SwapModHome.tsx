@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { buildAswap } from "@/lib/build-aswap";
 import { formatAmount, formatDuration } from "@/lib/format-print";
+import { readAswapFile } from "@/lib/read-aswap-file";
 import { readPlateFile } from "@/lib/read-plate-file";
 import type { FilamentUse, LoadedPlateFile } from "@/types/plate-file";
 
@@ -14,6 +15,15 @@ const actionButton =
 
 const fieldInput =
   "bg-white! text-[#283840]! focus-visible:border-[#0070F8]! focus-visible:ring-[#0070F8]/50!";
+
+const previewZoom = [
+  { card: "w-56", preview: "h-40", image: "h-36", percent: 100 },
+  { card: "w-80", preview: "h-72", image: "h-64", percent: 178 },
+  { card: "w-[26rem]", preview: "h-[22rem]", image: "h-[20rem]", percent: 222 },
+  { card: "w-[34rem]", preview: "h-[32rem]", image: "h-[30rem]", percent: 333 },
+  { card: "w-[46rem]", preview: "h-[44rem]", image: "h-[42rem]", percent: 467 },
+  { card: "w-[60rem]", preview: "h-[58rem]", image: "h-[56rem]", percent: 622 },
+] as const;
 
 export default function SwapModHome() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -26,6 +36,7 @@ export default function SwapModHome() {
   const [working, setWorking] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [thumbUrls, setThumbUrls] = useState<(string | null)[]>([]);
+  const [zoom, setZoom] = useState(0);
 
   function replaceThumbs(next: LoadedPlateFile | null) {
     thumbUrlsRef.current.forEach((url) => {
@@ -44,15 +55,21 @@ export default function SwapModHome() {
   }
 
   const totals = useMemo(() => summarize(loaded, counts, repetitions), [loaded, counts, repetitions]);
-  const canGenerate = Boolean(loaded) && !working && counts.some((count) => count > 0);
+  const viewingAswap = loaded?.source === "aswap";
+  const previewSize = previewZoom[zoom] ?? previewZoom[0];
+  const canGenerate = loaded?.source === "gcode" && !working && counts.some((count) => count > 0);
 
   async function loadFile(file: File) {
-    if (!file.name.toLowerCase().endsWith(".gcode.3mf")) {
-      setError("Choose a .gcode.3mf file.");
+    const name = file.name.toLowerCase();
+    const isAswap = name.endsWith(".aswap.3mf");
+    const isGcode = name.endsWith(".gcode.3mf");
+    if (!isAswap && !isGcode) {
+      setError("Choose a .gcode.3mf or .aswap.3mf file.");
       return;
     }
     try {
-      const next = readPlateFile(file.name, new Uint8Array(await file.arrayBuffer()));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const next = isAswap ? readAswapFile(file.name, bytes) : readPlateFile(file.name, bytes);
       replaceThumbs(next);
       setLoaded(next);
       setCounts(next.plates.map(() => 1));
@@ -130,7 +147,7 @@ export default function SwapModHome() {
                 ref={fileInputRef}
                 className="hidden"
                 type="file"
-                accept=".gcode.3mf"
+                accept=".gcode.3mf,.aswap.3mf"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = "";
@@ -158,6 +175,7 @@ export default function SwapModHome() {
                     className={`${actionButton} w-7! px-0!`}
                     type="button"
                     aria-label="Decrease repetitions"
+                    disabled={viewingAswap}
                     onClick={() => setRepetitions((current) => Math.max(1, current - 1))}
                   >
                     −
@@ -168,6 +186,7 @@ export default function SwapModHome() {
                     type="number"
                     min={1}
                     value={repetitions}
+                    disabled={viewingAswap}
                     onChange={(event) => setRepetitions(Math.max(1, Number(event.target.value) || 1))}
                   />
                   <Button
@@ -175,6 +194,7 @@ export default function SwapModHome() {
                     className={`${actionButton} w-7! px-0!`}
                     type="button"
                     aria-label="Increase repetitions"
+                    disabled={viewingAswap}
                     onClick={() => setRepetitions((current) => current + 1)}
                   >
                     +
@@ -199,19 +219,21 @@ export default function SwapModHome() {
               <p id="consumables-label" className="text-sm font-semibold">
                 Consumables Used:
               </p>
-              {totals.filaments.length === 0 ? (
-                <p id="consumables-empty" className="mt-1 text-sm">
-                  —
-                </p>
-              ) : (
-                totals.filaments.map((filament) => (
-                  <div id={`consumable-${filament.id}`} key={filament.id} className="mt-1 text-sm leading-5">
-                    <p id={`consumable-${filament.id}-name`}>Filament {filament.id}:</p>
-                    <p id={`consumable-${filament.id}-length`}>{formatAmount(filament.meters)}m</p>
-                    <p id={`consumable-${filament.id}-weight`}>{formatAmount(filament.grams)}g</p>
-                  </div>
-                ))
-              )}
+              <div id="consumables-list" className="flex flex-row gap-5 text-sm leading-5">
+                {totals.filaments.length === 0 ? (
+                  <p id="consumables-empty" className="mt-1 text-sm">
+                    —
+                  </p>
+                ) : (
+                  totals.filaments.map((filament) => (
+                    <div id={`consumable-${filament.id}`} key={filament.id} className="mt-1 text-sm leading-5">
+                      <p id={`consumable-${filament.id}-name`}>Filament {filament.id}:</p>
+                      <p id={`consumable-${filament.id}-length`}>{formatAmount(filament.meters)}m</p>
+                      <p id={`consumable-${filament.id}-weight`}>{formatAmount(filament.grams)}g</p>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
   
             <div id="file-name-fields" className="text-sm">
@@ -223,6 +245,7 @@ export default function SwapModHome() {
                   id="file-name-input"
                   className={`h-8 w-36 ${fieldInput}`}
                   value={stem}
+                  disabled={viewingAswap}
                   onChange={(event) => setStem(event.target.value)}
                 />
                 <span id="file-name-suffix">.aswap.3mf</span>
@@ -252,7 +275,7 @@ export default function SwapModHome() {
             <article
               id={`plate-card-${plate.index}`}
               key={plate.index}
-              className="flex h-fit w-56 shrink-0 flex-col rounded-md border border-[#C8D0E0] bg-[#F8F8F8] p-3 shadow-sm"
+              className={`flex h-fit shrink-0 flex-col rounded-md border border-[#C8D0E0] bg-[#F8F8F8] p-3 shadow-sm ${previewSize.card}`}
             >
               <div id={`plate-card-heading-${plate.index}`} className="flex gap-2 text-sm">
                 <span id={`plate-card-index-${plate.index}`} className="font-semibold">
@@ -269,13 +292,13 @@ export default function SwapModHome() {
               </div>
               <div
                 id={`plate-preview-${plate.index}`}
-                className="mt-2 flex h-40 items-center justify-center rounded bg-[#E8EEF4]"
+                className={`mt-2 flex items-center justify-center rounded bg-[#E8EEF4] ${previewSize.preview}`}
               >
                 {thumbUrls[index] ? (
                   <div
                     id={`plate-image-${plate.index}`}
                     aria-hidden="true"
-                    className="h-36 w-full bg-contain bg-center bg-no-repeat"
+                    className={`w-full bg-contain bg-center bg-no-repeat ${previewSize.image}`}
                     style={{ backgroundImage: `url("${thumbUrls[index]}")` }}
                   />
                 ) : (
@@ -286,20 +309,26 @@ export default function SwapModHome() {
               </div>
               <div id={`plate-time-row-${plate.index}`} className="mt-3 flex items-center justify-between gap-2 text-sm">
                 <span id={`plate-time-${plate.index}`}>{formatDuration(plate.seconds)}</span>
-                <Input
-                  id={`plate-count-${plate.index}`}
-                  className={`h-8 w-14 text-center ${fieldInput}`}
-                  type="number"
-                  min={0}
-                  value={counts[index] ?? 0}
-                  onChange={(event) => {
-                    const next = Math.max(0, Math.floor(Number(event.target.value) || 0));
-                    setCounts((current) => current.map((count, countIndex) => (countIndex === index ? next : count)));
-                  }}
-                />
+                {viewingAswap ? null : (
+                  <Input
+                    id={`plate-count-${plate.index}`}
+                    className={`h-8 w-14 text-center ${fieldInput}`}
+                    type="number"
+                    min={0}
+                    value={counts[index] ?? 0}
+                    onChange={(event) => {
+                      const next = Math.max(0, Math.floor(Number(event.target.value) || 0));
+                      setCounts((current) => current.map((count, countIndex) => (countIndex === index ? next : count)));
+                    }}
+                  />
+                )}
               </div>
               <div id={`plate-filament-${plate.index}`} className="mt-3 flex gap-2 text-xs leading-4">
-                <span id={`plate-filament-swatch-${plate.index}`} className="mt-1 size-3 shrink-0 rounded-full bg-black" />
+                <span
+                  id={`plate-filament-swatch-${plate.index}`}
+                  className={`mt-1 size-3 shrink-0 rounded-full ${plate.filaments[0]?.color ? "" : "bg-black"}`}
+                  style={plate.filaments[0]?.color ? { backgroundColor: plate.filaments[0].color } : undefined}
+                />
                 <div id={`plate-filament-text-${plate.index}`}>
                   {(plate.filaments.length > 0 ? plate.filaments : [{ id: "1", type: "", meters: 0, grams: 0 }]).map(
                     (filament) => (
@@ -325,11 +354,37 @@ export default function SwapModHome() {
           ))
         ) : (
           <p id="plate-list-empty" className="text-sm text-[#687888]">
-            Drop a .gcode.3mf file here, or use Upload file.
+            Drop a .gcode.3mf or .aswap.3mf file here, or use Upload file.
           </p>
         )}
       </main>
-      <footer id="swap-mod-footer" className="h-16 bg-[#283840]" />
+      <footer id="swap-mod-footer" className="flex h-10 shrink-0 items-center justify-center bg-[#283840]">
+        <div id="zoom-controls" className="flex items-center gap-2">
+          <Button
+            id="zoom-out"
+            className={`${actionButton} w-7! px-0!`}
+            type="button"
+            aria-label="Zoom out"
+            disabled={!loaded || zoom === 0}
+            onClick={() => setZoom((current) => Math.max(0, current - 1))}
+          >
+            −
+          </Button>
+          <span id="zoom-percent" className="w-12 text-center text-xs font-semibold text-white tabular-nums">
+            {previewSize.percent}%
+          </span>
+          <Button
+            id="zoom-in"
+            className={`${actionButton} w-7! px-0!`}
+            type="button"
+            aria-label="Zoom in"
+            disabled={!loaded || zoom === previewZoom.length - 1}
+            onClick={() => setZoom((current) => Math.min(previewZoom.length - 1, current + 1))}
+          >
+            +
+          </Button>
+        </div>
+      </footer>
     </div>
   );
 }
@@ -341,7 +396,7 @@ function summarize(loaded: LoadedPlateFile | null, counts: number[], repetitions
   let seconds = 0;
 
   loaded.plates.forEach((plate, index) => {
-    const count = Math.max(0, counts[index] ?? 0) * factor;
+    const count = loaded.source === "aswap" ? 1 : Math.max(0, counts[index] ?? 0) * factor;
     seconds += plate.seconds * count;
     for (const filament of plate.filaments) {
       const current = grouped.get(filament.id) ?? { id: filament.id, type: filament.type, meters: 0, grams: 0 };
