@@ -30,6 +30,8 @@ interface HeaderProps {
   onLoadFile: (file: File) => void;
   onReset: () => void;
   onGenerate: () => void;
+  canAddEmptyPlate: boolean;
+  onAddEmptyPlate: () => void;
 }
 
 export default function Header({
@@ -47,6 +49,8 @@ export default function Header({
   onLoadFile,
   onReset,
   onGenerate,
+  canAddEmptyPlate,
+  onAddEmptyPlate,
 }: HeaderProps) {
   return (
     <header id="swap-mod-header" className="bg-[#0070F8] text-white">
@@ -55,7 +59,7 @@ export default function Header({
           CE | 3D Printer Plate Swap Generator
         </h1>
         <div id="swap-mod-toolbar" className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-4">
-          <div id="header-actions" className="flex w-36 flex-col gap-1.5">
+          <div id="header-actions" className="flex w-40 flex-col gap-1.5">
             <input
               id="upload-file-input"
               ref={fileInputRef}
@@ -78,6 +82,15 @@ export default function Header({
             </Button>
             <Button id="rest-all" className={`${actionButton} w-full!`} type="button" disabled={!loaded} onClick={onReset}>
               Clear
+            </Button>
+            <Button
+              id="add-empty-plate"
+              className={`${actionButton} w-full!`}
+              type="button"
+              disabled={!canAddEmptyPlate}
+              onClick={onAddEmptyPlate}
+            >
+              Add empty plate
             </Button>
             <div id="repetitions-column" className="mt-1">
               <Label id="repetitions-label" className="text-white" htmlFor="repetitions-input">

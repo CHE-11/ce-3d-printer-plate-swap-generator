@@ -109,6 +109,7 @@ function pairThumbnails(headers: HeaderPlate[], entries: Record<string, Uint8Arr
     }
 
     return {
+      id: `plate-${index + 1}`,
       index: index + 1,
       seconds: header.seconds,
       filaments: header.filaments,

@@ -7,10 +7,12 @@ export type FilamentUse = {
 };
 
 export type PlateView = {
+  id: string;
   index: number;
   seconds: number;
   filaments: FilamentUse[];
   thumbnail: Uint8Array | null;
+  swapOnly?: boolean;
 };
 
 export type LoadedPlateFile = {

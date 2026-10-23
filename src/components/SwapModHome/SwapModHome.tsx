@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type DragEvent } from "react";
 import { buildAswap } from "@/lib/build-aswap";
 import { readAswapFile } from "@/lib/read-aswap-file";
 import { readPlateFile } from "@/lib/read-plate-file";
-import type { FilamentUse, LoadedPlateFile } from "@/types/plate-file";
+import type { FilamentUse, LoadedPlateFile, PlateView } from "@/types/plate-file";
 import Footer from "./Footer";
 import Header, { type PrintTotals } from "./Header";
 import PlateList from "./PlateList";
@@ -12,7 +12,7 @@ import { previewZoom } from "./preview-zoom";
 
 export default function SwapModHome() {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const thumbUrlsRef = useRef<(string | null)[]>([]);
+  const thumbUrlsRef = useRef<Record<string, string | null>>({});
   const [loaded, setLoaded] = useState<LoadedPlateFile | null>(null);
   const [counts, setCounts] = useState<number[]>([]);
   const [repetitions, setRepetitions] = useState(1);
@@ -20,21 +20,23 @@ export default function SwapModHome() {
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const [dragOver, setDragOver] = useState(false);
-  const [thumbUrls, setThumbUrls] = useState<(string | null)[]>([]);
+  const [thumbUrls, setThumbUrls] = useState<Record<string, string | null>>({});
   const [zoom, setZoom] = useState(0);
 
   function replaceThumbs(next: LoadedPlateFile | null) {
-    thumbUrlsRef.current.forEach((url) => {
+    Object.values(thumbUrlsRef.current).forEach((url) => {
       if (url) URL.revokeObjectURL(url);
     });
-    const urls = next
-      ? next.plates.map((plate) => {
-          if (!plate.thumbnail) return null;
-          const copy = new Uint8Array(plate.thumbnail.byteLength);
-          copy.set(plate.thumbnail);
-          return URL.createObjectURL(new Blob([copy], { type: "image/png" }));
-        })
-      : [];
+    const urls: Record<string, string | null> = {};
+    for (const plate of next?.plates ?? []) {
+      if (!plate.thumbnail) {
+        urls[plate.id] = null;
+        continue;
+      }
+      const copy = new Uint8Array(plate.thumbnail.byteLength);
+      copy.set(plate.thumbnail);
+      urls[plate.id] = URL.createObjectURL(new Blob([copy], { type: "image/png" }));
+    }
     thumbUrlsRef.current = urls;
     setThumbUrls(urls);
   }
@@ -66,6 +68,32 @@ export default function SwapModHome() {
       setCounts([]);
       setError(caught instanceof Error ? caught.message : "This file could not be read.");
     }
+  }
+
+  function addEmptyPlate() {
+    if (!loaded || loaded.source !== "gcode") return;
+    const plate: PlateView = {
+      id: `swap-${crypto.randomUUID()}`,
+      index: 0,
+      seconds: 0,
+      filaments: [],
+      thumbnail: null,
+      swapOnly: true,
+    };
+    setLoaded({ ...loaded, plates: [...loaded.plates, plate] });
+    setCounts((current) => [...current, 1]);
+  }
+
+  function removePlate(index: number) {
+    if (!loaded?.plates[index]?.swapOnly) return;
+    setLoaded({ ...loaded, plates: loaded.plates.filter((_, plateIndex) => plateIndex !== index) });
+    setCounts((current) => current.filter((_, countIndex) => countIndex !== index));
+  }
+
+  function reorderPlates(from: number, to: number) {
+    if (!loaded || loaded.source !== "gcode" || from === to) return;
+    setLoaded({ ...loaded, plates: moveItem(loaded.plates, from, to) });
+    setCounts((current) => moveItem(current, from, to));
   }
 
   function resetAll() {
@@ -105,15 +133,18 @@ export default function SwapModHome() {
       id="swap-mod-home"
       className={`flex h-dvh flex-col overflow-hidden bg-[#E8F0F8] text-[#283840] ${dragOver ? "outline outline-2 outline-[#0070F8]" : ""}`}
       onDragEnter={(event) => {
+        if (!isFileDrag(event)) return;
         event.preventDefault();
         setDragOver(true);
       }}
       onDragOver={(event) => {
+        if (!isFileDrag(event)) return;
         event.preventDefault();
         setDragOver(true);
       }}
       onDragLeave={() => setDragOver(false)}
       onDrop={(event) => {
+        if (!isFileDrag(event)) return;
         event.preventDefault();
         setDragOver(false);
         const file = event.dataTransfer.files[0];
@@ -135,6 +166,8 @@ export default function SwapModHome() {
         onLoadFile={(file) => void loadFile(file)}
         onReset={resetAll}
         onGenerate={() => void generateFile()}
+        canAddEmptyPlate={Boolean(loaded) && !viewingAswap}
+        onAddEmptyPlate={addEmptyPlate}
       />
       <PlateList
         loaded={loaded}
@@ -143,10 +176,24 @@ export default function SwapModHome() {
         viewingAswap={viewingAswap}
         previewSize={previewSize}
         thumbUrls={thumbUrls}
+        onReorder={reorderPlates}
+        onRemove={removePlate}
       />
       <Footer loaded={loaded} zoom={zoom} setZoom={setZoom} previewSize={previewSize} />
     </div>
   );
+}
+
+function isFileDrag(event: DragEvent) {
+  return Array.from(event.dataTransfer.types).includes("Files");
+}
+
+function moveItem<T>(items: T[], from: number, to: number) {
+  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items;
+  const next = items.slice();
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
 }
 
 function summarize(loaded: LoadedPlateFile | null, counts: number[], repetitions: number): PrintTotals {

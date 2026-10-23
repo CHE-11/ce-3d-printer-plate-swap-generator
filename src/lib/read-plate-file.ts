@@ -37,10 +37,14 @@ function parsePlates(slice: string, entries: Record<string, Uint8Array>): PlateV
       const meters = Number(attr(tag, "used_m"));
       const grams = Number(attr(tag, "used_g"));
       if (!id || !Number.isFinite(meters) || !Number.isFinite(grams)) continue;
-      filaments.push({ id, type, meters, grams });
+      const color = attr(tag, "color") || attr(tag, "colour");
+      const filament: FilamentUse = { id, type, meters, grams };
+      if (/^#[0-9A-Fa-f]{6}$/.test(color)) filament.color = color;
+      filaments.push(filament);
     }
 
     plates.push({
+      id: `plate-${index}`,
       index,
       seconds,
       filaments,
