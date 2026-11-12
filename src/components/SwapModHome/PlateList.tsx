@@ -116,7 +116,7 @@ export default function PlateList({
   }
 
   return (
-    <main id="plate-list" className="flex w-full flex-1 flex-wrap content-start items-start gap-4 overflow-auto px-4 py-6">
+    <main id="plate-list" className="mx-auto flex w-full max-w-[1280px] flex-1 flex-wrap content-start items-start gap-4 overflow-auto px-4 py-6">
       {loaded ? (
         loaded.plates.map((plate, index) => {
           const thumbUrl = thumbUrls[plate.id];
